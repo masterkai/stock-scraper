@@ -1,11 +1,16 @@
 import { HttpService } from '@nestjs/axios';
+import { BadRequestException } from '@nestjs/common';
+import { of } from 'rxjs';
+import { TwseMarketTradesResponse } from './market-trade';
 import { StocksService } from './stocks.service';
 
 describe('StocksService', () => {
   let service: StocksService;
+  let get: jest.Mock;
 
   beforeEach(() => {
-    service = new StocksService({} as HttpService);
+    get = jest.fn();
+    service = new StocksService({ get } as unknown as HttpService);
   });
 
   it('returns an empty array for invalid symbols', async () => {
@@ -63,5 +68,70 @@ describe('StocksService', () => {
         industry: '\u6c34\u6ce5\u5de5\u696d',
       },
     ]);
+  });
+
+  it('fetches and parses market trades for the requested date', async () => {
+    const response: TwseMarketTradesResponse = {
+      stat: 'OK',
+      date: '20261209',
+      title: '115年12月市場成交資訊',
+      hints: '單位：元、股',
+      fields: [
+        '日期',
+        '成交股數',
+        '成交金額',
+        '成交筆數',
+        '發行量加權股價指數',
+        '漲跌點數',
+      ],
+      data: [
+        [
+          '115/12/09',
+          '7,971,122,218',
+          '566,731,023,392',
+          '3,216,165',
+          '38,633.29',
+          '-343.52',
+        ],
+      ],
+      notes: [],
+    };
+    get.mockReturnValue(of({ data: response }));
+
+    await expect(
+      service.fetchMarketTrades({ date: '2026-12-09' }),
+    ).resolves.toEqual({
+      date: '2026-12-09',
+      tradeVolume: 7971122218,
+      tradeValue: 566731023392,
+      transaction: 3216165,
+      price: 38633.29,
+      change: -343.52,
+    });
+    expect(get).toHaveBeenCalledWith(
+      'https://www.twse.com.tw/rwd/zh/afterTrading/FMTQIK?date=20261209&response=json',
+    );
+  });
+
+  it('returns null when no market trade exists for the requested date', async () => {
+    get.mockReturnValue(
+      of({
+        data: {
+          stat: 'OK',
+          data: [],
+        },
+      }),
+    );
+
+    await expect(
+      service.fetchMarketTrades({ date: '2026-12-06' }),
+    ).resolves.toBeNull();
+  });
+
+  it('rejects an invalid market trade date before making a request', async () => {
+    await expect(
+      service.fetchMarketTrades({ date: '2026/12/09' }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(get).not.toHaveBeenCalled();
   });
 });

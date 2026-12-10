@@ -1,6 +1,14 @@
-import { Controller, Get, Param } from '@nestjs/common';
-import { ApiOkResponse, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import { Controller, Get, Param, Query } from '@nestjs/common';
+import {
+  ApiOkResponse,
+  ApiOperation,
+  ApiParam,
+  ApiQuery,
+  ApiTags,
+} from '@nestjs/swagger';
+import { MarketTradeDto } from './dto/market-trade.dto';
 import { StockInfoDto } from './dto/stock-info.dto';
+import { MarketTrade } from './market-trade';
 import { StockInfo } from './stock-market';
 import { StocksService } from './stocks.service';
 
@@ -8,6 +16,22 @@ import { StocksService } from './stocks.service';
 @Controller('stocks')
 export class StocksController {
   constructor(private readonly stocksService: StocksService) {}
+
+  @Get('market-trades')
+  @ApiOperation({ summary: 'Get TWSE market trades by date' })
+  @ApiQuery({
+    name: 'date',
+    required: false,
+    example: '2026-12-10',
+    description: 'Trade date in YYYY-MM-DD format. Defaults to today.',
+  })
+  @ApiOkResponse({
+    type: MarketTradeDto,
+    description: 'TWSE market trade data for the requested date.',
+  })
+  fetchMarketTrades(@Query('date') date?: string): Promise<MarketTrade | null> {
+    return this.stocksService.fetchMarketTrades({ date });
+  }
 
   @Get('tse/:symbol')
   @ApiOperation({ summary: 'Search listed TSE stock by symbol' })

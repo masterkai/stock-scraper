@@ -1,8 +1,18 @@
 import { HttpService } from '@nestjs/axios';
-import { Injectable, ServiceUnavailableException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import * as cheerio from 'cheerio';
 import * as iconv from 'iconv-lite';
+import { DateTime } from 'luxon';
 import { firstValueFrom } from 'rxjs';
+import {
+  MarketTrade,
+  TwseMarketTradeRow,
+  TwseMarketTradesResponse,
+} from './market-trade';
 import {
   STOCK_MARKET_URLS,
   StockInfo,
@@ -136,5 +146,62 @@ export class StocksService {
       .replace(/\u3000/g, ' ')
       .replace(/\s+/g, ' ')
       .trim();
+  }
+
+  async fetchMarketTrades(options?: {
+    date?: string;
+  }): Promise<MarketTrade | null> {
+    const date =
+      options?.date ??
+      DateTime.now().setZone('Asia/Taipei').toFormat('yyyy-MM-dd');
+    const requestedDate = DateTime.fromFormat(date, 'yyyy-MM-dd');
+
+    if (!requestedDate.isValid || requestedDate.toFormat('yyyy-MM-dd') !== date) {
+      throw new BadRequestException('date must use the YYYY-MM-DD format');
+    }
+
+    const query = new URLSearchParams({
+      date: requestedDate.toFormat('yyyyMMdd'),
+      response: 'json',
+    });
+    const url = `https://www.twse.com.tw/rwd/zh/afterTrading/FMTQIK?${query.toString()}`;
+    const response = await firstValueFrom(
+      this.httpService.get<TwseMarketTradesResponse>(url),
+    );
+
+    if (response.data.stat !== 'OK' || !Array.isArray(response.data.data)) {
+      return null;
+    }
+
+    return (
+      response.data.data
+        .map((row) => this.parseMarketTradeRow(row))
+        .find((trade) => trade.date === date) ?? null
+    );
+  }
+
+  private parseMarketTradeRow(row: TwseMarketTradeRow): MarketTrade {
+    const [rocYear, month, day] = row[0].split('/');
+
+    return {
+      date: `${Number(rocYear) + 1911}-${month}-${day}`,
+      tradeVolume: this.parseMarketNumber(row[1]),
+      tradeValue: this.parseMarketNumber(row[2]),
+      transaction: this.parseMarketNumber(row[3]),
+      price: this.parseMarketNumber(row[4]),
+      change: this.parseMarketNumber(row[5]),
+    };
+  }
+
+  private parseMarketNumber(value: string): number {
+    const parsedValue = Number(value.replace(/,/g, ''));
+
+    if (!Number.isFinite(parsedValue)) {
+      throw new ServiceUnavailableException(
+        'TWSE returned invalid market trade data',
+      );
+    }
+
+    return parsedValue;
   }
 }
