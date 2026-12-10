@@ -4,6 +4,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { of, throwError } from 'rxjs';
+import { TpexMarketBreadthResponse } from './tpex-market-breadth';
 import { TpexMarketTradesResponse } from './tpex-market-trade';
 import { TpexScraperService } from './tpex-scraper.service';
 
@@ -94,5 +95,70 @@ describe('TpexScraperService', () => {
     await expect(
       service.fetchMarketTrades({ date: '2026-12-01' }),
     ).rejects.toBeInstanceOf(ServiceUnavailableException);
+  });
+
+  it('fetches and parses TPEX market breadth', async () => {
+    const response: TpexMarketBreadthResponse = {
+      tables: [
+        {
+          title: '上櫃股票當日彙總資訊',
+          date: '115/12/10',
+          fields: [],
+          data: [
+            [
+              '900',
+              '848,188',
+              '8,701,732',
+              '146,394',
+              '687,055',
+              '310.27',
+              '8.14',
+              '637',
+              '34',
+              '164',
+              '0',
+              '74',
+              '25',
+            ],
+          ],
+        },
+      ],
+      date: '20261210',
+      flagField: '張數',
+      stat: 'ok',
+    };
+    get.mockReturnValue(of({ data: response }));
+
+    await expect(
+      service.fetchMarketBreadth({ date: '2026-12-10' }),
+    ).resolves.toEqual({
+      date: '2026-12-10',
+      up: 637,
+      limitUp: 34,
+      down: 164,
+      limitDown: 0,
+      unchanged: 74,
+      unmatched: 25,
+    });
+    expect(get).toHaveBeenCalledWith(
+      'https://www.tpex.org.tw/www/zh-tw/afterTrading/highlight?date=2026%2F12%2F10&id=&response=json',
+    );
+  });
+
+  it('returns null when TPEX market breadth is unavailable', async () => {
+    get.mockReturnValue(
+      of({
+        data: {
+          tables: [],
+          date: '20261210',
+          flagField: '張數',
+          stat: 'ok',
+        },
+      }),
+    );
+
+    await expect(
+      service.fetchMarketBreadth({ date: '2026-12-10' }),
+    ).resolves.toBeNull();
   });
 });

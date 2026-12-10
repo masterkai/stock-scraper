@@ -77,6 +77,24 @@ export class StocksController {
     return this.tpexScraperService.fetchMarketTrades({ date });
   }
 
+  @Get('tpex/market-breadth')
+  @ApiOperation({ summary: 'Get TPEX market breadth by date' })
+  @ApiQuery({
+    name: 'date',
+    required: false,
+    example: '2026-12-10',
+    description: 'Trade date in YYYY-MM-DD format. Defaults to today.',
+  })
+  @ApiOkResponse({
+    type: MarketBreadthDto,
+    description: 'TPEX advancing and declining stock counts.',
+  })
+  fetchTpexMarketBreadth(
+    @Query('date') date?: string,
+  ): Promise<MarketBreadth | null> {
+    return this.tpexScraperService.fetchMarketBreadth({ date });
+  }
+
   @Get('tse/:symbol')
   @ApiOperation({ summary: 'Search listed TSE stock by symbol' })
   @ApiParam({

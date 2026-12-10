@@ -28,4 +28,17 @@ describe('StocksController', () => {
     ).resolves.toBeNull();
     expect(fetchMarketBreadth).toHaveBeenCalledWith({ date: '2026-12-10' });
   });
+
+  it('forwards the requested date to the TPEX market breadth service', async () => {
+    const fetchMarketBreadth = jest.fn().mockResolvedValue(null);
+    const controller = new StocksController(
+      {} as StocksService,
+      { fetchMarketBreadth } as unknown as TpexScraperService,
+    );
+
+    await expect(
+      controller.fetchTpexMarketBreadth('2026-12-10'),
+    ).resolves.toBeNull();
+    expect(fetchMarketBreadth).toHaveBeenCalledWith({ date: '2026-12-10' });
+  });
 });

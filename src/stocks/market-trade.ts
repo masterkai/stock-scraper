@@ -4,7 +4,7 @@ export type TwseMarketTradeRow = [
   tradeValue: string,
   transaction: string,
   price: string,
-  change: string,
+  change: string, // 漲跌點數
 ];
 
 export interface TwseMarketTradesResponse {
