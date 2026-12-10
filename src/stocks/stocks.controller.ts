@@ -8,14 +8,20 @@ import {
 } from '@nestjs/swagger';
 import { MarketTradeDto } from './dto/market-trade.dto';
 import { StockInfoDto } from './dto/stock-info.dto';
+import { TpexMarketTradeDto } from './dto/tpex-market-trade.dto';
 import { MarketTrade } from './market-trade';
 import { StockInfo } from './stock-market';
 import { StocksService } from './stocks.service';
+import { TpexMarketTrade } from './tpex-market-trade';
+import { TpexScraperService } from './tpex-scraper.service';
 
 @ApiTags('stocks')
 @Controller('stocks')
 export class StocksController {
-  constructor(private readonly stocksService: StocksService) {}
+  constructor(
+    private readonly stocksService: StocksService,
+    private readonly tpexScraperService: TpexScraperService,
+  ) {}
 
   @Get('market-trades')
   @ApiOperation({ summary: 'Get TWSE market trades by date' })
@@ -31,6 +37,24 @@ export class StocksController {
   })
   fetchMarketTrades(@Query('date') date?: string): Promise<MarketTrade | null> {
     return this.stocksService.fetchMarketTrades({ date });
+  }
+
+  @Get('tpex/market-trades')
+  @ApiOperation({ summary: 'Get TPEX market trades by date' })
+  @ApiQuery({
+    name: 'date',
+    required: false,
+    example: '2026-12-01',
+    description: 'Trade date in YYYY-MM-DD format. Defaults to today.',
+  })
+  @ApiOkResponse({
+    type: TpexMarketTradeDto,
+    description: 'TPEX market trade data for the requested date.',
+  })
+  fetchTpexMarketTrades(
+    @Query('date') date?: string,
+  ): Promise<TpexMarketTrade | null> {
+    return this.tpexScraperService.fetchMarketTrades({ date });
   }
 
   @Get('tse/:symbol')

@@ -55,8 +55,8 @@ describe('TpexScraperService', () => {
       service.fetchMarketTrades({ date: '2026-12-01' }),
     ).resolves.toEqual({
       date: '2026-12-01',
-      tradeVolumeLots: 848673,
-      tradeValueThousands: 186850043,
+      tradeVolume: 848673,
+      tradeValue: 186850043,
       transaction: 785490,
       price: 317.46,
       change: 14.37,

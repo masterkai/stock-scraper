@@ -1,10 +1,10 @@
 export type TpexMarketTradeRow = [
   date: string,
-  tradeVolumeLots: string,
-  tradeValueThousands: string,
-  transaction: string,
-  price: number,
-  change: number,
+  tradeVolume: string, // 成交股數
+  tradeValue: string, // 成交金額
+  transaction: string, // 成交筆數
+  price: number, // 櫃買指數
+  change: number, // 漲跌幅
 ];
 
 export interface TpexMarketTradeTable {
@@ -26,9 +26,9 @@ export interface TpexMarketTradesResponse {
 
 export interface TpexMarketTrade {
   date: string;
-  tradeVolumeLots: number;
-  tradeValueThousands: number;
-  transaction: number;
-  price: number;
-  change: number;
+  tradeVolume: number; // 成交股數
+  tradeValue: number; // 成交金額
+  transaction: number; // 成交筆數
+  price: number; // 櫃買指數
+  change: number; // 漲跌幅
 }

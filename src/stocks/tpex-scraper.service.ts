@@ -67,8 +67,8 @@ export class TpexScraperService {
   private parseMarketTradeRow(row: TpexMarketTradeRow): TpexMarketTrade {
     return {
       date: this.toGregorianDate(row[0]),
-      tradeVolumeLots: this.parseMarketNumber(row[1]),
-      tradeValueThousands: this.parseMarketNumber(row[2]),
+      tradeVolume: this.parseMarketNumber(row[1]),
+      tradeValue: this.parseMarketNumber(row[2]),
       transaction: this.parseMarketNumber(row[3]),
       price: this.parseMarketNumber(row[4]),
       change: this.parseMarketNumber(row[5]),
