@@ -1,6 +1,10 @@
 import { HttpService } from '@nestjs/axios';
-import { BadRequestException } from '@nestjs/common';
-import { of } from 'rxjs';
+import {
+  BadRequestException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import { of, throwError } from 'rxjs';
+import { TwseMarketBreadthResponse } from './market-breadth';
 import { TwseMarketTradesResponse } from './market-trade';
 import { StocksService } from './stocks.service';
 
@@ -133,5 +137,81 @@ describe('StocksService', () => {
       service.fetchMarketTrades({ date: '2026/12/09' }),
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(get).not.toHaveBeenCalled();
+  });
+
+  it('fetches and parses TWSE market breadth', async () => {
+    const response: TwseMarketBreadthResponse = {
+      tables: [
+        {},
+        {
+          title: '漲跌證券數合計',
+          fields: ['類型', '整體市場', '股票'],
+          data: [
+            ['上漲(漲停)', '7,540(72)', '853(22)'],
+            ['下跌(跌停)', '2,518(111)', '145(0)'],
+            ['持平', '774', '74'],
+            ['未成交', '28,390', '5'],
+            ['無比價', '3,492', '8'],
+          ],
+        },
+      ],
+      type: 'MS',
+      stat: 'OK',
+      date: '20261210',
+    };
+    get.mockReturnValue(of({ data: response }));
+
+    await expect(
+      service.fetchMarketBreadth({ date: '2026-12-10' }),
+    ).resolves.toEqual({
+      date: '2026-12-10',
+      up: 853,
+      limitUp: 22,
+      down: 145,
+      limitDown: 0,
+      unchanged: 74,
+      unmatched: 13,
+    });
+    expect(get).toHaveBeenCalledWith(
+      'https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?date=20261210&response=json',
+    );
+  });
+
+  it('returns null when TWSE market breadth is unavailable', async () => {
+    get.mockReturnValue(
+      of({
+        data: {
+          tables: [],
+          type: 'MS',
+          stat: 'OK',
+          date: '20261210',
+        },
+      }),
+    );
+
+    await expect(service.fetchMarketBreadth()).resolves.toBeNull();
+  });
+
+  it('wraps TWSE market breadth request errors as service unavailable', async () => {
+    get.mockReturnValue(throwError(() => new Error('network error')));
+
+    await expect(service.fetchMarketBreadth()).rejects.toBeInstanceOf(
+      ServiceUnavailableException,
+    );
+  });
+
+  it('returns null when TWSE market breadth tables are malformed', async () => {
+    get.mockReturnValue(
+      of({
+        data: {
+          tables: null,
+          type: 'MS',
+          stat: 'OK',
+          date: '20261210',
+        },
+      }),
+    );
+
+    await expect(service.fetchMarketBreadth()).resolves.toBeNull();
   });
 });

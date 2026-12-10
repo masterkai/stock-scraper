@@ -9,6 +9,10 @@ import * as iconv from 'iconv-lite';
 import { DateTime } from 'luxon';
 import { firstValueFrom } from 'rxjs';
 import {
+  MarketBreadth,
+  TwseMarketBreadthResponse,
+} from './market-breadth';
+import {
   MarketTrade,
   TwseMarketTradeRow,
   TwseMarketTradesResponse,
@@ -165,19 +169,24 @@ export class StocksService {
       response: 'json',
     });
     const url = `https://www.twse.com.tw/rwd/zh/afterTrading/FMTQIK?${query.toString()}`;
-    const response = await firstValueFrom(
-      this.httpService.get<TwseMarketTradesResponse>(url),
-    );
 
-    if (response.data.stat !== 'OK' || !Array.isArray(response.data.data)) {
-      return null;
+    try {
+      const response = await firstValueFrom(
+        this.httpService.get<TwseMarketTradesResponse>(url),
+      );
+
+      if (response.data.stat !== 'OK' || !Array.isArray(response.data.data)) {
+        return null;
+      }
+
+      return (
+        response.data.data
+          .map((row) => this.parseMarketTradeRow(row))
+          .find((trade) => trade.date === date) ?? null
+      );
+    } catch (error) {
+      this.throwServiceUnavailable('Unable to fetch TWSE market trades', error);
     }
-
-    return (
-      response.data.data
-        .map((row) => this.parseMarketTradeRow(row))
-        .find((trade) => trade.date === date) ?? null
-    );
   }
 
   private parseMarketTradeRow(row: TwseMarketTradeRow): MarketTrade {
@@ -203,5 +212,114 @@ export class StocksService {
     }
 
     return parsedValue;
+  }
+
+  async fetchMarketBreadth(options?: {
+    date?: string;
+  }): Promise<MarketBreadth | null> {
+    const date =
+      options?.date ??
+      DateTime.now().setZone('Asia/Taipei').toFormat('yyyy-MM-dd');
+    const requestedDate = DateTime.fromFormat(date, 'yyyy-MM-dd');
+
+    if (!requestedDate.isValid || requestedDate.toFormat('yyyy-MM-dd') !== date) {
+      throw new BadRequestException('date must use the YYYY-MM-DD format');
+    }
+
+    const query = new URLSearchParams({
+      date: requestedDate.toFormat('yyyyMMdd'),
+      response: 'json',
+    });
+    const url = `https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?${query.toString()}`;
+
+    try {
+      const response = await firstValueFrom(
+        this.httpService.get<TwseMarketBreadthResponse>(url),
+      );
+
+      if (
+        response.data.stat !== 'OK' ||
+        !Array.isArray(response.data.tables)
+      ) {
+        return null;
+      }
+
+      const table = response.data.tables.find(
+        ({ title }) => title === '漲跌證券數合計',
+      );
+      const rows = table?.data;
+
+      if (!rows) {
+        return null;
+      }
+
+      const up = rows.find(([label]) => label.startsWith('上漲'));
+      const down = rows.find(([label]) => label.startsWith('下跌'));
+      const unchanged = rows.find(([label]) => label === '持平');
+      const unmatched = rows.find(([label]) => label === '未成交');
+      const notApplicable = rows.find(([label]) => label === '無比價');
+
+      if (!up || !down || !unchanged || !unmatched || !notApplicable) {
+        return null;
+      }
+
+      const upCounts = this.parseMarketBreadthCount(up[2]);
+      const downCounts = this.parseMarketBreadthCount(down[2]);
+
+      return {
+        date,
+        up: upCounts.total,
+        limitUp: upCounts.limit,
+        down: downCounts.total,
+        limitDown: downCounts.limit,
+        unchanged: this.parseMarketBreadthNumber(unchanged[2]),
+        unmatched:
+          this.parseMarketBreadthNumber(unmatched[2]) +
+          this.parseMarketBreadthNumber(notApplicable[2]),
+      };
+    } catch (error) {
+      this.throwServiceUnavailable(
+        'Unable to fetch TWSE market breadth',
+        error,
+      );
+    }
+  }
+
+  private parseMarketBreadthCount(value: string): {
+    total: number;
+    limit: number;
+  } {
+    const match = value.trim().match(/^([\d,]+)(?:\(([\d,]+)\))?$/);
+
+    if (!match) {
+      throw new ServiceUnavailableException(
+        'TWSE returned invalid market breadth data',
+      );
+    }
+
+    return {
+      total: this.parseMarketBreadthNumber(match[1]),
+      limit: match[2] ? this.parseMarketBreadthNumber(match[2]) : 0,
+    };
+  }
+
+  private parseMarketBreadthNumber(value: string): number {
+    const parsedValue = Number(value.replace(/,/g, ''));
+
+    if (!Number.isFinite(parsedValue)) {
+      throw new ServiceUnavailableException(
+        'TWSE returned invalid market breadth data',
+      );
+    }
+
+    return parsedValue;
+  }
+
+  private throwServiceUnavailable(message: string, error: unknown): never {
+    if (error instanceof ServiceUnavailableException) {
+      throw error;
+    }
+
+    throw new ServiceUnavailableException(message, { cause: error });
   }
 }
