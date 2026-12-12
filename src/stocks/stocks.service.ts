@@ -18,7 +18,10 @@ import {
   TwseMarketTradeRow,
   TwseMarketTradesResponse,
 } from './market-trade';
-import { TwseInstitutionalTradesResponse } from './institutional-trades';
+import {
+  InstitutionalTrades,
+  TwseInstitutionalTradesResponse,
+} from './institutional-trades';
 import {
   STOCK_MARKET_URLS,
   StockInfo,
@@ -325,7 +328,9 @@ export class StocksService {
     throw new ServiceUnavailableException(message, { cause: error });
   }
 
-	async fetchInstInvestorsTrades(options?: { date: string }) {
+	async fetchInstInvestorsTrades(
+		options?: { date?: string },
+	): Promise<InstitutionalTrades | null> {
 		const date = options?.date ?? DateTime.local().toISODate();
 		const query = new URLSearchParams({
 			dayDate: DateTime.fromISO(date).toFormat('yyyyMMdd'),

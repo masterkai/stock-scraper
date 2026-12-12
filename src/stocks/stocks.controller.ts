@@ -7,10 +7,12 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { MarketBreadthDto } from './dto/market-breadth.dto';
+import { InstitutionalTradesDto } from './dto/institutional-trades.dto';
 import { MarketTradeDto } from './dto/market-trade.dto';
 import { StockInfoDto } from './dto/stock-info.dto';
 import { TpexMarketTradeDto } from './dto/tpex-market-trade.dto';
 import { MarketBreadth } from './market-breadth';
+import { InstitutionalTrades } from './institutional-trades';
 import { MarketTrade } from './market-trade';
 import { StockInfo } from './stock-market';
 import { StocksService } from './stocks.service';
@@ -57,6 +59,24 @@ export class StocksController {
     @Query('date') date?: string,
   ): Promise<MarketBreadth | null> {
     return this.stocksService.fetchMarketBreadth({ date });
+  }
+
+  @Get('institutional-trades')
+  @ApiOperation({ summary: 'Get TWSE institutional investors trades by date' })
+  @ApiQuery({
+    name: 'date',
+    required: false,
+    example: '2026-12-11',
+    description: 'Trade date in YYYY-MM-DD format. Defaults to today.',
+  })
+  @ApiOkResponse({
+    type: InstitutionalTradesDto,
+    description: 'TWSE institutional investors net buy/sell data.',
+  })
+  fetchInstInvestorsTrades(
+    @Query('date') date?: string,
+  ): Promise<InstitutionalTrades | null> {
+    return this.stocksService.fetchInstInvestorsTrades({ date });
   }
 
   @Get('tpex/market-trades')

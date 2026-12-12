@@ -31,3 +31,10 @@ export interface TwseInstitutionalTradesResponse {
   notes: string[];
   hints: string;
 }
+
+export interface InstitutionalTrades {
+  date: string;
+  finiNetBuySell: number;
+  sitcNetBuySell: number;
+  dealersNetBuySell: number;
+}
