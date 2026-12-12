@@ -115,6 +115,24 @@ export class StocksController {
     return this.tpexScraperService.fetchMarketBreadth({ date });
   }
 
+  @Get('tpex/institutional-trades')
+  @ApiOperation({ summary: 'Get TPEX institutional investors trades by date' })
+  @ApiQuery({
+    name: 'date',
+    required: false,
+    example: '2026-12-11',
+    description: 'Trade date in YYYY-MM-DD format. Defaults to today.',
+  })
+  @ApiOkResponse({
+    type: InstitutionalTradesDto,
+    description: 'TPEX institutional investors net buy/sell data.',
+  })
+  fetchTpexInstInvestorsTrades(
+    @Query('date') date?: string,
+  ): Promise<InstitutionalTrades | null> {
+    return this.tpexScraperService.fetchInstInvestorsTrades({ date });
+  }
+
   @Get('tse/:symbol')
   @ApiOperation({ summary: 'Search listed TSE stock by symbol' })
   @ApiParam({

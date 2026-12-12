@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { of, throwError } from 'rxjs';
 import { TpexMarketBreadthResponse } from './tpex-market-breadth';
+import { TpexInstitutionalTradesResponse } from './tpex-institutional-trades';
 import { TpexMarketTradesResponse } from './tpex-market-trade';
 import { TpexScraperService } from './tpex-scraper.service';
 
@@ -160,5 +161,49 @@ describe('TpexScraperService', () => {
     await expect(
       service.fetchMarketBreadth({ date: '2026-12-10' }),
     ).resolves.toBeNull();
+  });
+
+  it('fetches and parses TPEX institutional trades', async () => {
+    const response: TpexInstitutionalTradesResponse = {
+      tables: [
+        {
+          title: '三大法人買賣金額彙總表',
+          subtitle: '115年12月11日上櫃股票三大法人日彙總交易資訊',
+          date: '115/12/11',
+          fields: ['單位名稱', '買進金額(元)', '賣出金額(元)', '買賣超(元)'],
+          data: [
+            ['外資及陸資合計', '25,779,783,687', '26,024,907,433', '-245,123,746'],
+            ['　外資及陸資(不含自營商)', '25,779,783,687', '26,024,907,433', '-245,123,746'],
+            ['　外資自營商', '0', '0', '0'],
+            ['投信', '2,732,416,500', '2,129,850,296', '602,566,204'],
+            ['自營商合計', '1,175,962,653', '2,510,156,597', '-1,334,193,944'],
+            ['　自營商(自行買賣)', '355,939,383', '828,396,751', '-472,457,368'],
+            ['　自營商(避險)', '820,023,270', '1,681,759,846', '-861,736,576'],
+            ['三大法人合計*', '29,688,162,840', '30,664,914,326', '-976,751,486'],
+          ],
+          notes: [],
+          totalCount: [],
+          summary: [],
+          prod: '1',
+          note: '',
+        },
+      ],
+      template: '/template/insti/summary',
+      date: '20261211',
+      stat: 'ok',
+    };
+    get.mockReturnValue(of({ data: response }));
+
+    await expect(
+      service.fetchInstInvestorsTrades({ date: '2026-12-11' }),
+    ).resolves.toEqual({
+      date: '2026-12-11',
+      finiNetBuySell: -245123746,
+      sitcNetBuySell: 602566204,
+      dealersNetBuySell: -1334193944,
+    });
+    expect(get).toHaveBeenCalledWith(
+      'https://www.tpex.org.tw/www/zh-tw/insti/summary?type=Daily&prod=1&date=2026%2F12%2F11&id=&response=json',
+    );
   });
 });
