@@ -8,6 +8,7 @@ import * as cheerio from 'cheerio';
 import * as iconv from 'iconv-lite';
 import { DateTime } from 'luxon';
 import { firstValueFrom } from 'rxjs';
+import numeral = require('numeral');
 import {
   MarketBreadth,
   TwseMarketBreadthResponse,
@@ -17,6 +18,7 @@ import {
   TwseMarketTradeRow,
   TwseMarketTradesResponse,
 } from './market-trade';
+import { TwseInstitutionalTradesResponse } from './institutional-trades';
 import {
   STOCK_MARKET_URLS,
   StockInfo,
@@ -322,4 +324,44 @@ export class StocksService {
 
     throw new ServiceUnavailableException(message, { cause: error });
   }
+
+	async fetchInstInvestorsTrades(options?: { date: string }) {
+		const date = options?.date ?? DateTime.local().toISODate();
+		const query = new URLSearchParams({
+			dayDate: DateTime.fromISO(date).toFormat('yyyyMMdd'),
+			type: 'day',
+			response: 'json',
+		});
+		const url = `https://www.twse.com.tw/rwd/zh/fund/BFI82U?${query}`;
+
+		const response = await firstValueFrom(
+			this.httpService.get<TwseInstitutionalTradesResponse>(url),
+		);
+		const json = (response.data.stat === 'OK') && response.data;
+		if (!json) return null;
+
+		const data = json.data
+			.map((row) => row.slice(1))
+			.flat()
+			.map((value) => this.parseInstitutionalTradeNumber(value));
+
+		return {
+			date,
+			finiNetBuySell: data[11] + data[14],
+			sitcNetBuySell: data[8],
+			dealersNetBuySell: data[2] + data[5],
+		};
+	}
+
+	private parseInstitutionalTradeNumber(value: string): number {
+		const parsedValue = numeral(value).value();
+
+		if (parsedValue === null || !Number.isFinite(parsedValue)) {
+			throw new ServiceUnavailableException(
+				'TWSE returned invalid institutional trade data',
+			);
+		}
+
+		return parsedValue;
+	}
 }
